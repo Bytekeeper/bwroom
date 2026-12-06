@@ -3,6 +3,9 @@
 A reimplementation of the StarCraft: Brood War game engine in Rust, based on
 [OpenBW](https://github.com/OpenBW/openbw).
 
+**[Open the replay viewer](https://www.bytekeeper.org/bwroom/)** in your browser.
+Your game files and replays stay in your browser; nothing is uploaded.
+
 The goal is a game state that matches the real game on every frame, so that
 replays play out exactly as they did and bots can play full games without
 the original game. Where OpenBW differs from the original game (1.16.1 or
@@ -68,10 +71,7 @@ Run `target/release/bw-tools` without arguments for all commands.
 
 ### Replay viewer
 
-Try it at https://www.bytekeeper.org/bwroom/. Your game files and replays stay
-in your browser; nothing is uploaded.
-
-To build it yourself, you need [trunk](https://trunkrs.dev/) and the `wasm32-unknown-unknown` target:
+The viewer is online (link at the top). To build it yourself, you need [trunk](https://trunkrs.dev/) and the `wasm32-unknown-unknown` target:
 
 ```
 cd crates/bw-viewer
