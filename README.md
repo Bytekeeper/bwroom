@@ -68,7 +68,10 @@ Run `target/release/bw-tools` without arguments for all commands.
 
 ### Replay viewer
 
-Needs [trunk](https://trunkrs.dev/) and the `wasm32-unknown-unknown` target:
+Try it at https://bytekeeper.github.io/bwroom/. Your game files and replays stay
+in your browser; nothing is uploaded.
+
+To build it yourself, you need [trunk](https://trunkrs.dev/) and the `wasm32-unknown-unknown` target:
 
 ```
 cd crates/bw-viewer
