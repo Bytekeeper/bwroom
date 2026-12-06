@@ -1,0 +1,12 @@
+[package]
+name = "bw-capi"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+bw-formats = { path = "../bw-formats" }
+bw-sim = { path = "../bw-sim" }
+bw-types = { path = "../bw-types" }

@@ -1,0 +1,6 @@
+/target
+/bwapi/work/runs/
+/bwapi/work/mpq/
+/bwapi/work/dump*
+/bwapi/work/clients/
+/crates/bw-viewer/dist

@@ -1,0 +1,11 @@
+[package]
+name = "bw-tools"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bw-formats = { path = "../bw-formats" }
+bw-sim = { path = "../bw-sim" }
+bw-types = { path = "../bw-types" }
+bw-render = { path = "../bw-render" }
+miniz_oxide = "0.9"

@@ -1,0 +1,17 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+
+# Overflow checks stay on because an unexpected overflow means the port differs from the original.
+[profile.release]
+debug = true
+overflow-checks = true
+
+# For the browser viewer: the release settings without debug information, which would bloat it.
+[profile.wasm-release]
+inherits = "release"
+debug = false

@@ -1,0 +1,196 @@
+// The C interface of crates/bw-capi/src/lib.rs, written by hand to match it.
+#pragma once
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct BwGame BwGame;
+typedef struct { int32_t x, y; } BwPoint;
+typedef struct { int32_t left, top, right, bottom; } BwRect;
+
+BwGame* bw_game_load_replay(const char* data_dir, const char* replay_path);
+BwPoint bw_bullet_sprite_position(BwGame* g, uint32_t b);
+BwPoint bw_player_start(BwGame* g, int32_t owner);
+BwPoint bw_region_center(BwGame* g, size_t index);
+BwPoint bw_unit_move_target(BwGame* g, uint32_t u);
+BwPoint bw_unit_order_target(BwGame* g, uint32_t u);
+BwPoint bw_unit_rally(BwGame* g, uint32_t u);
+BwRect bw_region_area(BwGame* g, size_t index);
+bool bw_is_walkable(BwGame* g, int32_t walk_x, int32_t walk_y);
+bool bw_tile_has_creep(BwGame* g, int32_t tile_x, int32_t tile_y);
+bool bw_triggers_can_allow_gameplay(BwGame* g, int32_t n);
+bool bw_unit_movement_flag(BwGame* g, uint32_t u, int32_t flag);
+bool bw_unit_status_flag(BwGame* g, uint32_t u, int32_t flag);
+const char* bw_force_name(BwGame* g, size_t n);
+const char* bw_map_title(BwGame* g);
+const char* bw_player_name(BwGame* g, int32_t owner);
+const uint8_t* bw_scenario_chk(BwGame* g, size_t* size);
+const void* bw_unit_finder_x(BwGame* g);
+const void* bw_unit_finder_y(BwGame* g);
+int32_t bw_bullet_direction(BwGame* g, uint32_t b);
+int32_t bw_bullet_flingy_type(BwGame* g, uint32_t b);
+int32_t bw_bullet_has_sprite(BwGame* g, uint32_t b);
+int32_t bw_bullet_remaining_time(BwGame* g, uint32_t b);
+int32_t bw_bullet_velocity_x(BwGame* g, uint32_t b);
+int32_t bw_bullet_velocity_y(BwGame* g, uint32_t b);
+int32_t bw_bullet_waypoint_x(BwGame* g, uint32_t b);
+int32_t bw_bullet_waypoint_y(BwGame* g, uint32_t b);
+int32_t bw_bullet_x(BwGame* g, uint32_t b);
+int32_t bw_bullet_y(BwGame* g, uint32_t b);
+int32_t bw_current_frame(BwGame* g);
+int32_t bw_game_type(BwGame* g);
+int32_t bw_map_tile_height(BwGame* g);
+int32_t bw_map_tile_width(BwGame* g);
+int32_t bw_player_alliance(BwGame* g, int32_t owner, int32_t n);
+int32_t bw_player_building_score(BwGame* g, int32_t owner);
+int32_t bw_player_buildings_lost(BwGame* g, int32_t owner);
+int32_t bw_player_buildings_razed(BwGame* g, int32_t owner);
+int32_t bw_player_color(BwGame* g, int32_t owner);
+int32_t bw_player_controller(BwGame* g, int32_t owner);
+int32_t bw_player_factories_lost(BwGame* g, int32_t owner);
+int32_t bw_player_factories_razed(BwGame* g, int32_t owner);
+int32_t bw_player_force(BwGame* g, int32_t owner);
+int32_t bw_player_gas(BwGame* g, int32_t owner);
+int32_t bw_player_has_researched(BwGame* g, int32_t owner, int32_t n);
+int32_t bw_player_is_researching(BwGame* g, int32_t owner, int32_t n);
+int32_t bw_player_is_upgrading(BwGame* g, int32_t owner, int32_t n);
+int32_t bw_player_kill_score(BwGame* g, int32_t owner);
+int32_t bw_player_max_upgrade_level(BwGame* g, int32_t owner, int32_t n);
+int32_t bw_player_minerals(BwGame* g, int32_t owner);
+int32_t bw_player_race(BwGame* g, int32_t owner);
+int32_t bw_player_razing_score(BwGame* g, int32_t owner);
+int32_t bw_player_supply_available(BwGame* g, int32_t owner, int32_t n);
+int32_t bw_player_supply_used(BwGame* g, int32_t owner, int32_t n);
+int32_t bw_player_tech_available(BwGame* g, int32_t owner, int32_t n);
+int32_t bw_player_total_gas(BwGame* g, int32_t owner);
+int32_t bw_player_total_minerals(BwGame* g, int32_t owner);
+int32_t bw_player_unit_allowed(BwGame* g, int32_t owner, int32_t n);
+int32_t bw_player_unit_count(BwGame* g, int32_t owner, int32_t n);
+int32_t bw_player_unit_deaths(BwGame* g, int32_t owner, int32_t n);
+int32_t bw_player_unit_kills(BwGame* g, int32_t owner, int32_t n);
+int32_t bw_player_unit_score(BwGame* g, int32_t owner);
+int32_t bw_player_units_killed(BwGame* g, int32_t owner);
+int32_t bw_player_units_lost(BwGame* g, int32_t owner);
+int32_t bw_player_upgrade_level(BwGame* g, int32_t owner, int32_t n);
+int32_t bw_player_victory_state(BwGame* g, int32_t owner);
+int32_t bw_player_vision(BwGame* g, int32_t owner);
+int32_t bw_region_count(BwGame* g);
+int32_t bw_region_flags(BwGame* g, size_t index);
+int32_t bw_region_group(BwGame* g, size_t index);
+int32_t bw_region_non_walkable_neighbor_count(BwGame* g, size_t index);
+int32_t bw_region_walkable_neighbor_count(BwGame* g, size_t index);
+int32_t bw_replay_end_frame(BwGame* g);
+int32_t bw_replay_is_done(BwGame* g);
+int32_t bw_unit_acid_spores(BwGame* g, uint32_t u);
+int32_t bw_unit_air_cooldown(BwGame* g, uint32_t u);
+int32_t bw_unit_blinded_by(BwGame* g, uint32_t u);
+int32_t bw_unit_carrying_flags(BwGame* g, uint32_t u);
+int32_t bw_unit_detected_flags(BwGame* g, uint32_t u);
+int32_t bw_unit_energy(BwGame* g, uint32_t u);
+int32_t bw_unit_ensnare_timer(BwGame* g, uint32_t u);
+int32_t bw_unit_fighter_is_outside(BwGame* g, uint32_t u);
+int32_t bw_unit_finder_count(BwGame* g);
+int32_t bw_unit_gather_queue_count(BwGame* g, uint32_t u);
+int32_t bw_unit_ground_cooldown(BwGame* g, uint32_t u);
+int32_t bw_unit_has_main_image(BwGame* g, uint32_t u);
+int32_t bw_unit_has_sprite(BwGame* g, uint32_t u);
+int32_t bw_unit_heading(BwGame* g, uint32_t u);
+int32_t bw_unit_hp(BwGame* g, uint32_t u);
+int32_t bw_unit_inside_count(BwGame* g, uint32_t u);
+int32_t bw_unit_irradiate_timer(BwGame* g, uint32_t u);
+int32_t bw_unit_kill_count(BwGame* g, uint32_t u);
+int32_t bw_unit_larva_timer(BwGame* g, uint32_t u);
+int32_t bw_unit_lockdown_timer(BwGame* g, uint32_t u);
+int32_t bw_unit_maelstrom_timer(BwGame* g, uint32_t u);
+int32_t bw_unit_main_image_animation(BwGame* g, uint32_t u);
+int32_t bw_unit_main_image_frame_base(BwGame* g, uint32_t u);
+int32_t bw_unit_main_order_timer(BwGame* g, uint32_t u);
+int32_t bw_unit_matrix_hp(BwGame* g, uint32_t u);
+int32_t bw_unit_matrix_timer(BwGame* g, uint32_t u);
+int32_t bw_unit_movement_state(BwGame* g, uint32_t u);
+int32_t bw_unit_order(BwGame* g, uint32_t u);
+int32_t bw_unit_order_process_timer(BwGame* g, uint32_t u);
+int32_t bw_unit_order_state(BwGame* g, uint32_t u);
+int32_t bw_unit_outside_count(BwGame* g, uint32_t u);
+int32_t bw_unit_owner(BwGame* g, uint32_t u);
+int32_t bw_unit_parasite_flags(BwGame* g, uint32_t u);
+int32_t bw_unit_plague_timer(BwGame* g, uint32_t u);
+int32_t bw_unit_queue_at(BwGame* g, uint32_t u, size_t index);
+int32_t bw_unit_remaining_build_time(BwGame* g, uint32_t u);
+int32_t bw_unit_remove_timer(BwGame* g, uint32_t u);
+int32_t bw_unit_research_time(BwGame* g, uint32_t u);
+int32_t bw_unit_researching(BwGame* g, uint32_t u);
+int32_t bw_unit_resource_count(BwGame* g, uint32_t u);
+int32_t bw_unit_secondary_order(BwGame* g, uint32_t u);
+int32_t bw_unit_shield(BwGame* g, uint32_t u);
+int32_t bw_unit_silo_ready(BwGame* g, uint32_t u);
+int32_t bw_unit_spell_cooldown(BwGame* g, uint32_t u);
+int32_t bw_unit_spider_mines(BwGame* g, uint32_t u);
+int32_t bw_unit_stasis_timer(BwGame* g, uint32_t u);
+int32_t bw_unit_stim_timer(BwGame* g, uint32_t u);
+int32_t bw_unit_storm_timer(BwGame* g, uint32_t u);
+int32_t bw_unit_type(BwGame* g, uint32_t u);
+int32_t bw_unit_upgrading(BwGame* g, uint32_t u);
+int32_t bw_unit_velocity_x(BwGame* g, uint32_t u);
+int32_t bw_unit_velocity_y(BwGame* g, uint32_t u);
+int32_t bw_unit_visibility_flags(BwGame* g, uint32_t u);
+int32_t bw_unit_x(BwGame* g, uint32_t u);
+int32_t bw_unit_y(BwGame* g, uint32_t u);
+size_t bw_region_at(BwGame* g, int32_t x, int32_t y);
+size_t bw_region_non_walkable_neighbor(BwGame* g, size_t index, size_t n);
+size_t bw_region_walkable_neighbor(BwGame* g, size_t index, size_t n);
+uint16_t bw_unit_id_raw(BwGame* g, uint32_t u);
+uint32_t bw_bullet_owner_unit(BwGame* g, uint32_t b);
+uint32_t bw_bullet_target_unit(BwGame* g, uint32_t b);
+uint32_t bw_first_bullet(BwGame* g);
+uint32_t bw_first_hidden_unit(BwGame* g);
+uint32_t bw_first_scanner_sweep(BwGame* g);
+uint32_t bw_first_visible_unit(BwGame* g);
+uint32_t bw_get_bullet(BwGame* g, size_t index);
+uint32_t bw_get_unit(BwGame* g, size_t index);
+uint32_t bw_next_bullet(BwGame* g, uint32_t b);
+uint32_t bw_next_unit(BwGame* g, uint32_t u);
+uint32_t bw_tile(BwGame* g, int32_t tile_x, int32_t tile_y);
+uint32_t bw_unit_addon(BwGame* g, uint32_t u);
+uint32_t bw_unit_connected(BwGame* g, uint32_t u);
+uint32_t bw_unit_current_build_unit(BwGame* g, uint32_t u);
+uint32_t bw_unit_fighter_parent(BwGame* g, uint32_t u);
+uint32_t bw_unit_move_target_unit(BwGame* g, uint32_t u);
+uint32_t bw_unit_next_gatherer(BwGame* g, uint32_t u);
+uint32_t bw_unit_nydus_exit(BwGame* g, uint32_t u);
+uint32_t bw_unit_order_target_unit(BwGame* g, uint32_t u);
+uint32_t bw_unit_powerup(BwGame* g, uint32_t u);
+uint32_t bw_unit_rally_unit(BwGame* g, uint32_t u);
+uint32_t bw_unit_subunit(BwGame* g, uint32_t u);
+void bw_disable_triggers(BwGame* g);
+void bw_enable_cheats(BwGame* g);
+void bw_game_free(BwGame* g);
+
+/* A game from a map. peer_socket is null for a game with no other process in it. */
+BwGame* bw_live_create(const char* data_dir, const char* map_path, bool melee, const char* name,
+                       const char* peer_socket);
+void bw_live_start(BwGame* g);
+bool bw_live_started(BwGame* g);
+int32_t bw_live_local_slot(BwGame* g);
+int32_t bw_live_latency(BwGame* g);
+int32_t bw_live_connected_players(BwGame* g);
+void bw_live_set_race(BwGame* g, int32_t owner, int32_t race);
+void bw_live_close_slot(BwGame* g, int32_t owner);
+void bw_live_open_slot(BwGame* g, int32_t owner);
+void bw_live_queue(BwGame* g, const uint8_t* data, size_t size);
+void bw_live_next_frame(BwGame* g);
+void bw_live_leave(BwGame* g);
+bool bw_live_local_finished(BwGame* g);
+void bw_live_save_replay(BwGame* g, const char* path);
+int32_t bw_player_picked_race(BwGame* g, int32_t owner);
+uint32_t bw_random_state(BwGame* g);
+void bw_replay_next_frame(BwGame* g);
+void bw_set_random_seed(BwGame* g, uint32_t value);
+
+#ifdef __cplusplus
+}
+#endif

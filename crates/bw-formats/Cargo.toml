@@ -1,0 +1,8 @@
+[package]
+name = "bw-formats"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bw-types = { path = "../bw-types" }
+miniz_oxide = "0.9"

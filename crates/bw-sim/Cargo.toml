@@ -1,0 +1,24 @@
+[package]
+name = "bw-sim"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bw-types = { path = "../bw-types" }
+
+# The simulation follows openbw line by line so its fixes stay easy to port; these lints only
+# ask for a different shape of the same logic.
+[lints.clippy]
+collapsible_if = "allow"
+collapsible_match = "allow"
+explicit_counter_loop = "allow"
+field_reassign_with_default = "allow"
+if_same_then_else = "allow"
+int_plus_one = "allow"
+manual_range_contains = "allow"
+needless_bool = "allow"
+needless_late_init = "allow"
+needless_range_loop = "allow"
+needless_return = "allow"
+precedence = "allow"
+too_many_arguments = "allow"

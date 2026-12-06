@@ -1,0 +1,44 @@
+[package]
+name = "bw-viewer"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bw-formats = { path = "../bw-formats" }
+bw-render = { path = "../bw-render" }
+bw-sim = { path = "../bw-sim" }
+bw-types = { path = "../bw-types" }
+eframe = "0.37"
+cpal = { version = "0.18", features = ["wasm-bindgen"] }
+web-time = "1"
+encoding_rs = "0.8"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rfd = "0.17"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = [
+    "Window",
+    "Document",
+    "HtmlCanvasElement",
+    "Cache",
+    "CacheStorage",
+    "Response",
+    "Navigator",
+    "StorageManager",
+    "console",
+    "HtmlInputElement",
+    "FileList",
+    "File",
+    "Blob",
+    "DragEvent",
+    "DataTransfer",
+    "DataTransferItem",
+    "DataTransferItemList",
+    "FileSystemEntry",
+    "FileSystemDirectoryEntry",
+    "FileSystemDirectoryReader",
+    "FileSystemFileEntry",
+] }

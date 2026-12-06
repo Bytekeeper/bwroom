@@ -1,0 +1,77 @@
+#pragma once
+
+#include <cstdio>
+#include <vector>
+#include <unordered_map>
+#include <string>
+
+namespace BWAPI
+{
+  // Forwards
+  struct GameData;
+  struct GameTable;
+  class Event;
+  class ForceInterface;
+  typedef ForceInterface* Force;
+  class PlayerInterface;
+  typedef PlayerInterface* Player;
+  class UnitInterface;
+  typedef UnitInterface* Unit;
+
+  class Server
+  {
+  public:
+    Server();
+    ~Server();
+
+    Server(const Server &other) = delete;
+    Server(Server &&other) = delete;
+    
+    void      update();
+    bool      isConnected() const;
+    int       addEvent(const BWAPI::Event& e);
+    int       addString(const char* text);
+    void      clearAll();
+
+    int       getForceID(Force force);
+    Force     getForce(int id) const;
+    
+    int       getPlayerID(Player player);
+    Player    getPlayer(int id) const;
+    
+    int       getUnitID(Unit unit);
+    Unit      getUnit(int id) const;
+
+    GameData  *data = nullptr;
+  private:
+    void onMatchStart();
+    void checkForConnections();
+    void initializeSharedMemory();
+    void updateSharedMemory();
+    void callOnFrame();
+    void processCommands();
+    void setWaitForResponse(bool wait);
+
+    int syncSocket = -1;
+    std::string shareName;
+    int mapFileHandle = 0;
+    int gameTableFileHandle = 0;
+
+    GameTable* gameTable = nullptr;
+    int gameTableIndex = -1;
+    bool connected = false;
+    bool localOnly = false;
+
+    std::vector<Force> forceVector;
+    std::unordered_map<Force, int> forceLookup;
+
+    std::vector<Player> playerVector;
+    std::unordered_map<Player, int> playerLookup;
+
+    std::vector<Unit> unitVector;
+    std::unordered_map<Unit, int> unitLookup;
+    // Checks that IDs follow what this bot sees; set by BWAPI_UNIT_ID_LOG.
+    FILE* idLog = nullptr;
+
+  };
+} // namespace BWAPI
