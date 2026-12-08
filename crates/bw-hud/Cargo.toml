@@ -1,0 +1,12 @@
+[package]
+name = "bw-hud"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bw-formats = { path = "../bw-formats" }
+bw-render = { path = "../bw-render" }
+bw-sim = { path = "../bw-sim" }
+bw-types = { path = "../bw-types" }
+egui = "0.37"
+encoding_rs = "0.8"

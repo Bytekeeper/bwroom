@@ -517,6 +517,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "bw-hud"
+version = "0.1.0"
+dependencies = [
+ "bw-formats",
+ "bw-render",
+ "bw-sim",
+ "bw-types",
+ "egui",
+ "encoding_rs",
+]
+
+[[package]]
 name = "bw-render"
 version = "0.1.0"
 dependencies = [
@@ -561,13 +573,13 @@ name = "bw-viewer"
 version = "0.1.0"
 dependencies = [
  "bw-formats",
+ "bw-hud",
  "bw-render",
  "bw-sim",
  "bw-sound",
  "bw-types",
  "cpal",
  "eframe",
- "encoding_rs",
  "js-sys",
  "rfd",
  "wasm-bindgen-futures",

@@ -1,6 +1,7 @@
 //! Playback, drawing and controls for one replay.
 use crate::sound::Sound;
 use bw_formats::game_data::{DataFiles, load_game_data};
+use bw_hud::Icons;
 use bw_render::{Graphics, Overlay, View};
 use bw_sim::arena::UnitId;
 use bw_sim::state::Sim;
@@ -23,11 +24,6 @@ const STEP_BUDGET_MS: u128 = 10;
 const SEEK_BUDGET_MS: u128 = 80;
 const TEN_SECONDS: i32 = (10_000.0 / FRAME_MS) as i32;
 const RACES: [&str; 3] = ["Zerg", "Terran", "Protoss"];
-const WORKERS: [UnitTypeId; 3] = [
-    UnitTypeId::ZergDrone,
-    UnitTypeId::TerranSCV,
-    UnitTypeId::ProtossProbe,
-];
 
 pub struct Viewer {
     sim: Sim,
@@ -64,27 +60,11 @@ pub struct Viewer {
     pub open_clicked: bool,
     pub folder_clicked: bool,
     player_names: Vec<String>,
-    /// The game's text table, which holds unit, upgrade and research names.
-    stat_txt: Vec<u8>,
+    text: bw_hud::Text,
     /// Made on the first screen update, as they need the window's graphics context.
     icons: Option<Icons>,
     /// Each player's commands so far, per game frame played, for the APM of any frame.
     command_history: Vec<[u32; 12]>,
-}
-
-/// `game/icons.grp` frames: minerals, then gas and supply in the order of `RACES`.
-const MINERAL_ICON: usize = 0;
-const GAS_ICONS: usize = 1;
-const SUPPLY_ICONS: usize = 4;
-const ICON_COUNT: usize = 7;
-
-/// Pictures of the game's files. Each can be missing if the files don't have it.
-struct Icons {
-    /// By the number that unit types, tech and upgrades name.
-    commands: Vec<Option<egui::TextureHandle>>,
-    resources: Vec<Option<egui::TextureHandle>>,
-    /// Per player, in that player's colour and race.
-    workers: Vec<Option<egui::TextureHandle>>,
 }
 
 pub const NEEDS_REMASTERED: &str =
@@ -229,33 +209,6 @@ fn eye_button(ui: &mut egui::Ui, on: bool) -> egui::Response {
     response
 }
 
-/// The game's picture at the height of a line of text, or `fallback` if the files lack it.
-fn bar_icon(ui: &mut egui::Ui, texture: &Option<egui::TextureHandle>, fallback: &str) {
-    match texture {
-        Some(t) => {
-            let size = t.size_vec2();
-            let height = 16.0;
-            ui.add(egui::Image::new((
-                t.id(),
-                egui::vec2(size.x * height / size.y, height),
-            )))
-            .on_hover_text(fallback);
-        }
-        None => {
-            ui.small(fallback);
-        }
-    }
-}
-
-/// Remastered writes names in UTF-8; classic games wrote them in the system's code page, which
-/// for nearly all non-English replays is Korean.
-fn decode_name(bytes: &[u8]) -> String {
-    match std::str::from_utf8(bytes) {
-        Ok(s) => s.to_string(),
-        Err(_) => encoding_rs::EUC_KR.decode(bytes).0.into_owned(),
-    }
-}
-
 /// What a replay starts with.
 struct Game {
     player_names: Vec<String>,
@@ -291,7 +244,7 @@ impl Game {
             .unwrap_or(0);
         let start = sim.start_locations[first];
         Ok(Game {
-            player_names: replay.player_names.iter().map(|n| decode_name(n)).collect(),
+            player_names: replay.player_names.iter().map(|n| bw_hud::decode_name(n)).collect(),
             note,
             camera: egui::vec2(start.x as f32 - 640.0, start.y as f32 - 400.0),
             end_frame: replay.frame_count,
@@ -309,10 +262,10 @@ impl Viewer {
         if let Some(s) = &mut sound {
             s.game.volume = volume;
         }
-        let stat_txt = files.read("rez/stat_txt.tbl").unwrap_or_default();
+        let text = bw_hud::Text::new(&files);
         Ok(Viewer {
             player_names: game.player_names,
-            stat_txt,
+            text,
             end_frame: game.end_frame,
             snapshots: vec![game.sim.clone()],
             recent: Default::default(),
@@ -391,7 +344,7 @@ impl Viewer {
         // the update above already finished must still show its picture.
         let jumping = self.seeking.is_some();
         if self.icons.is_none() {
-            self.icons = Some(self.make_icons(ui.ctx()));
+            self.icons = Some(Icons::new(ui.ctx(), &self.sim, &self.gfx));
         }
         egui::Panel::top("controls").show(ui, |ui| self.controls(ui));
         egui::Panel::left("players")
@@ -806,14 +759,11 @@ impl Viewer {
 
     /// A string of the game's text table, without its colour and hotkey codes; `index` counts from 1.
     fn text(&self, index: i32, fallback: impl FnOnce() -> String) -> String {
-        let s = bw_formats::game_data::tbl_string(&self.stat_txt, index.max(1) as usize)
-            .unwrap_or_default();
-        let s: String = s.chars().filter(|c| !c.is_control()).collect();
-        if s.is_empty() { fallback() } else { s }
+        self.text.get(index, fallback)
     }
 
     fn unit_name(&self, ut: UnitTypeId) -> String {
-        self.text(ut as i32 + 1, || format!("{ut:?}"))
+        self.text.unit_name(ut)
     }
 
     /// Leaves out observers and empty slots, but keeps a player who lost all units.
@@ -876,9 +826,7 @@ impl Viewer {
                     continue;
                 }
                 let player = &sim.players[p];
-                let palette_index = self.gfx.player_colors[player.color as usize % 16][0] as usize;
-                let rgb = &self.gfx.palette[4 * palette_index..4 * palette_index + 3];
-                let color = egui::Color32::from_rgb(rgb[0], rgb[1], rgb[2]);
+                let color = bw_hud::player_color(sim, &self.gfx, p);
                 let name = self.player_names.get(p).map_or("", |n| n.as_str());
                 let race = RACES.get(player.race as usize).copied().unwrap_or("");
                 ui.horizontal(|ui| {
@@ -887,70 +835,36 @@ impl Viewer {
                 });
                 // By name, as siege tanks in either mode are two unit types of one name.
                 let mut done: Vec<(UnitTypeId, String, i32)> = Vec::new();
-                let mut building: Vec<Tile> = Vec::new();
                 for u in sim.player_units[p].to_vec(&sim.player_unit_links) {
                     let unit = &sim.units[u];
                     let ut = unit.unit_type;
-                    if sim.ut_turret(ut) {
+                    // Units still being made are in the production list instead.
+                    let in_production = if sim.unit_is_egg(ut) {
+                        !unit.build_queue.is_empty()
+                    } else {
+                        !sim.u_completed(u)
+                    };
+                    if sim.ut_turret(ut) || in_production {
                         continue;
                     }
-                    let made = if sim.unit_is_egg(ut) {
-                        unit.build_queue.first().copied()
-                    } else if !sim.u_completed(u) {
-                        Some(ut)
-                    } else {
-                        None
-                    };
-                    match made {
-                        Some(made) => {
-                            let total = sim.unit_types[made as usize].build_time.max(1);
-                            let percent = 100 - unit.remaining_build_time * 100 / total;
-                            building.push(Tile {
-                                name: self.unit_name(made),
-                                icon: made as usize,
-                                number: None,
-                                percent: Some(percent.clamp(0, 100)),
-                            });
-                        }
-                        None => {
-                            let name = self.unit_name(ut);
-                            match done.iter_mut().find(|d| d.1 == name) {
-                                Some(d) => d.2 += 1,
-                                None => done.push((ut, name, 1)),
-                            }
-                        }
-                    }
-                    if let Some(tech) = unit.building_researching_type {
-                        let total = sim.tech_types[tech as usize].research_time.max(1);
-                        let left = unit.building_upgrade_research_time;
-                        let name =
-                            self.text(sim.tech_types[tech as usize].label, || format!("{tech:?}"));
-                        building.push(Tile {
-                            name,
-                            icon: sim.tech_types[tech as usize].icon as usize,
-                            number: None,
-                            percent: Some(100 - left * 100 / total),
-                        });
-                    }
-                    if let Some(upgrade) = unit.building_upgrading_type {
-                        let t = &sim.upgrade_types[upgrade as usize];
-                        let level = unit.building_upgrading_level;
-                        let total = (t.time_cost_base + t.time_cost_factor * (level - 1)).max(1);
-                        let left = unit.building_upgrade_research_time;
-                        let name = self.text(t.label, || format!("{upgrade:?}"));
-                        let multiple = t.max_level > 1;
-                        building.push(Tile {
-                            name: if multiple {
-                                format!("{name} {level}")
-                            } else {
-                                name
-                            },
-                            icon: t.icon as usize,
-                            number: multiple.then_some(level),
-                            percent: Some(100 - left * 100 / total),
-                        });
+                    let name = self.unit_name(ut);
+                    match done.iter_mut().find(|d| d.1 == name) {
+                        Some(d) => d.2 += 1,
+                        None => done.push((ut, name, 1)),
                     }
                 }
+                let mut building: Vec<Tile> = bw_hud::in_production(sim, &self.text, p)
+                    .into_iter()
+                    .map(|b| Tile {
+                        name: match b.level {
+                            Some(level) => format!("{} {level}", b.name),
+                            None => b.name,
+                        },
+                        icon: b.icon,
+                        number: b.level,
+                        percent: Some(b.percent),
+                    })
+                    .collect();
                 done.sort();
                 let count: i32 = done.iter().map(|d| d.2).sum();
                 egui::CollapsingHeader::new(format!("units ({count})"))
@@ -996,42 +910,6 @@ impl Viewer {
         });
     }
 
-    fn make_icons(&self, ctx: &egui::Context) -> Icons {
-        let texture = |name: String, width: usize, height: usize, rgba: &[u8]| {
-            let image = egui::ColorImage::from_rgba_unmultiplied([width, height], rgba);
-            ctx.load_texture(name, image, egui::TextureOptions::NEAREST)
-        };
-        let resources = (0..ICON_COUNT)
-            .map(|i| {
-                let rgba = self.gfx.icon_rgba(i)?;
-                let size = bw_render::ICON_SIZE;
-                Some(texture(format!("icon {i}"), size, size, &rgba))
-            })
-            .collect();
-        let workers = (0..8)
-            .map(|p| {
-                let player = &self.sim.players[p];
-                let worker = WORKERS[(player.race as usize).min(2)];
-                let (w, h, rgba) = self
-                    .gfx
-                    .unit_rgba(&self.sim, worker, player.color as usize)?;
-                Some(texture(format!("worker {p}"), w, h, &rgba))
-            })
-            .collect();
-        let [width, height] = bw_render::COMMAND_ICON_SIZE;
-        let commands = (0..self.gfx.command_icons.frames.len())
-            .map(|i| {
-                let rgba = self.gfx.command_icon_rgba(i)?;
-                Some(texture(format!("command {i}"), width, height, &rgba))
-            })
-            .collect();
-        Icons {
-            commands,
-            resources,
-            workers,
-        }
-    }
-
     /// One row per player over the game view: vision button, name, resources, workers, supply, APM.
     fn player_bar(&mut self, ctx: &egui::Context, rect: egui::Rect) {
         let mut toggled = None;
@@ -1075,59 +953,12 @@ impl Viewer {
 
     /// Returns whether the player's vision button was clicked.
     fn player_bar_row(&self, ui: &mut egui::Ui, p: usize) -> bool {
-        let sim = &self.sim;
-        let player = &sim.players[p];
-        let icons = self.icons.as_ref().unwrap();
-        let race = (player.race as usize).min(2);
-        let number = |ui: &mut egui::Ui, text: String| {
-            ui.label(egui::RichText::new(text).monospace());
-        };
         let clicked = eye_button(ui, self.vision & (1 << p) != 0)
             .on_hover_text("show what this player sees")
             .clicked();
-        let palette_index = self.gfx.player_colors[player.color as usize % 16][0] as usize;
-        let rgb = &self.gfx.palette[4 * palette_index..4 * palette_index + 3];
         let name = self.player_names.get(p).map_or("", |n| n.as_str());
-        ui.label(
-            egui::RichText::new(name)
-                .strong()
-                .color(egui::Color32::from_rgb(rgb[0], rgb[1], rgb[2])),
-        );
-        ui.horizontal(|ui| {
-            bar_icon(ui, &icons.resources[MINERAL_ICON], "minerals");
-            number(ui, sim.current_minerals[p].to_string());
-        });
-        ui.horizontal(|ui| {
-            bar_icon(ui, &icons.resources[GAS_ICONS + race], "gas");
-            number(ui, sim.current_gas[p].to_string());
-        });
-        let workers = sim.player_units[p]
-            .to_vec(&sim.player_unit_links)
-            .into_iter()
-            .filter(|&u| sim.u_completed(u) && sim.ut_worker(sim.units[u].unit_type))
-            .count();
-        ui.horizontal(|ui| {
-            bar_icon(ui, &icons.workers[p], "workers");
-            number(ui, workers.to_string());
-        });
-        ui.horizontal(|ui| {
-            // A player can hold supply of other races, for example after mind control.
-            for r in 0..3 {
-                if r == race || sim.supply_used[p][r].0 > 0 || sim.supply_available[p][r].0 > 0 {
-                    bar_icon(ui, &icons.resources[SUPPLY_ICONS + r], "supply");
-                    // Supply is counted in halves, as zerglings take half a unit.
-                    let used = sim.supply_used[p][r].0 / 2;
-                    let available = (sim.supply_available[p][r].0 / 2).min(200);
-                    number(ui, format!("{used} / {available}"));
-                }
-            }
-        });
-        ui.horizontal(|ui| {
-            ui.small("APM");
-            number(ui, self.apm(p).to_string());
-        })
-        .response
-        .on_hover_text("commands per minute over the last 10 seconds");
+        let icons = self.icons.as_ref().unwrap();
+        bw_hud::player_cells(ui, &self.sim, &self.gfx, icons, p, name, Some(self.apm(p)));
         clicked
     }
 
