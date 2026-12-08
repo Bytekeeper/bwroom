@@ -1,0 +1,9 @@
+[package]
+name = "bw-sound"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bw-formats = { path = "../bw-formats" }
+bw-sim = { path = "../bw-sim" }
+bw-types = { path = "../bw-types" }

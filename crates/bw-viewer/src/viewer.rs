@@ -307,7 +307,7 @@ impl Viewer {
         let game = Game::load(&files, replay_bytes)?;
         let mut sound = Sound::new(&files);
         if let Some(s) = &mut sound {
-            s.volume = volume;
+            s.game.volume = volume;
         }
         let stat_txt = files.read("rez/stat_txt.tbl").unwrap_or_default();
         Ok(Viewer {
@@ -631,7 +631,7 @@ impl Viewer {
         ui.horizontal(|ui| {
             ui.checkbox(&mut self.overlay.all_health_bars, "all health bars");
             if let Some(sound) = &mut self.sound {
-                ui.add(egui::Slider::new(&mut sound.volume, 0..=100).text("volume"));
+                ui.add(egui::Slider::new(&mut sound.game.volume, 0..=100).text("volume"));
             }
             ui.separator();
             ui.label("Vision:");

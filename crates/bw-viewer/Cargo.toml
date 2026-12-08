@@ -6,6 +6,7 @@ edition.workspace = true
 [dependencies]
 bw-formats = { path = "../bw-formats" }
 bw-render = { path = "../bw-render" }
+bw-sound = { path = "../bw-sound" }
 bw-sim = { path = "../bw-sim" }
 bw-types = { path = "../bw-types" }
 eframe = "0.37"
