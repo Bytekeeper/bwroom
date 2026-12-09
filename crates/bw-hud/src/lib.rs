@@ -209,8 +209,9 @@ pub fn player_cells(
     apm: Option<u32>,
 ) {
     let race = (sim.players[p].race as usize).min(2);
-    let number = |ui: &mut egui::Ui, text: String| {
-        ui.label(egui::RichText::new(text).monospace());
+    // Padded to the widest value a game reaches, so that the bar keeps its width as numbers grow.
+    let number = |ui: &mut egui::Ui, text: String, width: usize| {
+        ui.label(egui::RichText::new(format!("{text:>width$}")).monospace());
     };
     ui.label(
         egui::RichText::new(name)
@@ -219,11 +220,11 @@ pub fn player_cells(
     );
     ui.horizontal(|ui| {
         bar_icon(ui, &icons.resources[MINERAL_ICON], "minerals");
-        number(ui, sim.current_minerals[p].to_string());
+        number(ui, sim.current_minerals[p].to_string(), 5);
     });
     ui.horizontal(|ui| {
         bar_icon(ui, &icons.resources[GAS_ICONS + race], "gas");
-        number(ui, sim.current_gas[p].to_string());
+        number(ui, sim.current_gas[p].to_string(), 5);
     });
     let workers = sim.player_units[p]
         .to_vec(&sim.player_unit_links)
@@ -232,7 +233,7 @@ pub fn player_cells(
         .count();
     ui.horizontal(|ui| {
         bar_icon(ui, &icons.workers[p], "workers");
-        number(ui, workers.to_string());
+        number(ui, workers.to_string(), 3);
     });
     ui.horizontal(|ui| {
         // A player can hold supply of other races, for example after mind control.
@@ -242,14 +243,14 @@ pub fn player_cells(
                 // Supply is counted in halves, as zerglings take half a unit.
                 let used = sim.supply_used[p][r].0 / 2;
                 let available = (sim.supply_available[p][r].0 / 2).min(200);
-                number(ui, format!("{used} / {available}"));
+                number(ui, format!("{used:>3} / {available:>3}"), 9);
             }
         }
     });
     if let Some(apm) = apm {
         ui.horizontal(|ui| {
             ui.small("APM");
-            number(ui, apm.to_string());
+            number(ui, apm.to_string(), 4);
         })
         .response
         .on_hover_text("commands per minute over the last 10 seconds");
