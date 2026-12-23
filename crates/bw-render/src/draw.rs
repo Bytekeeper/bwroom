@@ -167,9 +167,9 @@ fn draw_tiles(sim: &Sim, gfx: &Graphics, view: &View, out: &mut [u8]) {
             let mut index = sim.tiles_mega_tile_index[t] as usize;
             let creep_here = sim.tiles[t].flags & tile_flags::HAS_CREEP != 0;
             if creep_here && let Some(group) = creep_group {
-                index = group.mega_tile_index
-                    [gfx.creep_tiles[(tx + ty * map_w) % gfx.creep_tiles.len()] as usize]
-                    as usize;
+                index = group.mega_tile_index[gfx.minimap.creep_tiles
+                    [(tx + ty * map_w) % gfx.minimap.creep_tiles.len()]
+                    as usize] as usize;
             }
             draw_megatile(gfx, index, view, sx, sy, out);
             if !creep_here {

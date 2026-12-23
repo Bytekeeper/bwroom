@@ -64,7 +64,7 @@ pub(crate) fn draw_selection_circle(
     let mut color =
         gfx.player_colors[sim.players[(sprite.owner as usize).min(11)].color as usize % 16][0];
     if sim.unit_is_mineral_field(ut) || ut == UnitTypeId::ResourceVespeneGeyser {
-        color = gfx.resource_color;
+        color = gfx.minimap.resource;
     }
     draw_frame(frame, false, view, x, y, out, |o, i, c, _, _| {
         o[i] = if c < 8 { color } else { c }

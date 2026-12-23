@@ -7,7 +7,8 @@ use bw_types::rules::*;
 use std::collections::HashMap;
 use std::path::Path;
 
-const TILESET_NAMES: [&str; 8] = [
+/// The tilesets' file names, in the order maps number them.
+pub const TILESET_NAMES: [&str; 8] = [
     "badlands", "platform", "install", "AshWorld", "Jungle", "Desert", "Ice", "Twilight",
 ];
 

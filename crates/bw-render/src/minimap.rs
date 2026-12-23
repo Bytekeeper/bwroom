@@ -1,14 +1,74 @@
 //! The minimap: one pixel per map tile, as openbw's `draw_minimap`.
-use crate::graphics::Graphics;
+use crate::graphics::{Terrain, parse_pcx};
+use bw_formats::Result;
+use bw_formats::game_data::DataFiles;
 use bw_sim::state::*;
 use bw_types::ids::UnitTypeId;
 
+/// The colours a minimap of one tileset needs, so it can be drawn without the full graphics.
+pub struct MinimapColors {
+    /// One palette colour per megatile.
+    pub megatiles: Vec<u8>,
+    /// What each palette colour turns into where the vision players do not see.
+    pub dark: Vec<u8>,
+    pub players: [u8; 16],
+    /// The palette colour nearest to cyan.
+    pub resource: u8,
+    /// A fixed random creep tile per map tile, as the original picks one per game.
+    pub creep_tiles: Vec<u8>,
+}
+
+impl MinimapColors {
+    pub(crate) fn new(files: &DataFiles, terrain: &Terrain) -> Result<MinimapColors> {
+        // The colour of one pixel in the top-left minitile stands for the whole tile.
+        let megatiles = terrain
+            .megatiles
+            .iter()
+            .map(|m| {
+                terrain
+                    .minitiles
+                    .get(m[0] as usize / 2)
+                    .map_or(0, |bitmap| bitmap[55])
+            })
+            .collect();
+        let tminimap = parse_pcx(&files.read("game/tminimap.pcx")?)?.2;
+        let distance = |i: usize| {
+            let [r, g, b] = [0, 1, 2].map(|k| terrain.palette[4 * i + k] as i32);
+            r * r + (g - 255) * (g - 255) + (b - 255) * (b - 255)
+        };
+        Ok(MinimapColors {
+            megatiles,
+            dark: terrain.dark[256 * 18..256 * 19].to_vec(),
+            players: std::array::from_fn(|i| tminimap[i]),
+            resource: (0..256).min_by_key(|&i| distance(i)).unwrap() as u8,
+            creep_tiles: creep_tiles(),
+        })
+    }
+}
+
+fn creep_tiles() -> Vec<u8> {
+    // The original seeds this from the clock; a fixed seed keeps pictures repeatable.
+    let mut state = 1u32;
+    let mut rand = || {
+        state = state.wrapping_mul(22695477).wrapping_add(1);
+        (state >> 16) & 0x7fff
+    };
+    (0..256 * 256)
+        .map(|_| {
+            if rand() % 100 < 4 {
+                (6 + rand() % 7) as u8
+            } else {
+                (rand() % 6) as u8
+            }
+        })
+        .collect()
+}
+
 /// Fills `out` (`map_tile_width * map_tile_height` palette indices). Units are drawn as small
 /// squares in their player's minimap colour; tiles the vision players do not see are darkened.
-pub fn draw_minimap(sim: &Sim, gfx: &Graphics, vision: u8, out: &mut [u8]) {
+pub fn draw_minimap(sim: &Sim, colors: &MinimapColors, vision: u8, out: &mut [u8]) {
     let (w, h) = (sim.map_tile_width, sim.map_tile_height);
     assert_eq!(out.len(), w * h);
-    let dark = &gfx.dark[256 * 18..256 * 19];
     let creep_group = sim
         .data
         .tilesets
@@ -23,17 +83,12 @@ pub fn draw_minimap(sim: &Sim, gfx: &Graphics, vision: u8, out: &mut [u8]) {
                 && let Some(group) = creep_group
             {
                 index = group.mega_tile_index
-                    [gfx.creep_tiles[(y * w + x) % gfx.creep_tiles.len()] as usize]
+                    [colors.creep_tiles[(y * w + x) % colors.creep_tiles.len()] as usize]
                     as usize;
             }
-            // The colour of one pixel in the top-left minitile stands for the whole tile.
-            let c = gfx
-                .megatiles
-                .get(index)
-                .and_then(|m| gfx.minitiles.get(m[0] as usize / 2))
-                .map_or(0, |bitmap| bitmap[55]);
+            let c = colors.megatiles.get(index).copied().unwrap_or(0);
             out[y * w + x] = if vision != 0 && !tile.visible & vision == 0 {
-                dark[c as usize]
+                colors.dark[c as usize]
             } else {
                 c
             };
@@ -58,9 +113,9 @@ pub fn draw_minimap(sim: &Sim, gfx: &Graphics, vision: u8, out: &mut [u8]) {
                 continue;
             }
             let mut color =
-                gfx.minimap_colors[sim.players[(unit.owner as usize).min(11)].color as usize % 16];
+                colors.players[sim.players[(unit.owner as usize).min(11)].color as usize % 16];
             if sim.unit_is_mineral_field(ut) || ut == UnitTypeId::ResourceVespeneGeyser {
-                color = gfx.resource_color;
+                color = colors.resource;
             }
             let size = sim.unit_types[ut as usize].placement_size;
             let (mut uw, mut uh) = ((size.x / 32).max(0) as usize, (size.y / 32).max(0) as usize);

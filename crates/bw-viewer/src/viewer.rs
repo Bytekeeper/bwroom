@@ -1037,7 +1037,7 @@ impl Viewer {
     fn minimap(&mut self, ui: &mut egui::Ui) {
         let (w, h) = (self.sim.map_tile_width, self.sim.map_tile_height);
         let mut indexed = vec![0; w * h];
-        bw_render::draw_minimap(&self.sim, &self.gfx, self.vision, &mut indexed);
+        bw_render::draw_minimap(&self.sim, &self.gfx.minimap, self.vision, &mut indexed);
         let mut rgba = vec![0; w * h * 4];
         bw_render::to_rgba(&self.gfx, &indexed, &mut rgba);
         let image = egui::ColorImage::from_rgba_unmultiplied([w, h], &rgba);

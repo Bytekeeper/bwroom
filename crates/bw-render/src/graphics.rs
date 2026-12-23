@@ -1,6 +1,7 @@
 //! Loads the pixel data the simulation does not need: unit images, terrain and colour tables.
 use crate::draw::{View, draw_frame};
-use bw_formats::game_data::{DataFiles, tbl_string};
+use crate::minimap::MinimapColors;
+use bw_formats::game_data::{DataFiles, TILESET_NAMES, tbl_string};
 use bw_formats::{Error, Result};
 use bw_sim::state::Sim;
 use bw_types::ids::UnitTypeId;
@@ -10,10 +11,6 @@ use std::collections::HashMap;
 pub const ICON_SIZE: usize = 14;
 /// The size of a command icon, which holds a unit type or a research.
 pub const COMMAND_ICON_SIZE: [usize; 2] = [36, 34];
-
-const TILESET_NAMES: [&str; 8] = [
-    "badlands", "platform", "install", "AshWorld", "Jungle", "Desert", "Ice", "Twilight",
-];
 
 /// One frame of a GRP: run-length coded lines, as the file stores them.
 pub struct Frame {
@@ -41,17 +38,13 @@ pub struct Graphics {
     /// ofire, gfire, bfire, bexpl, trans50, red, green: rows of 256 indexed by source and destination.
     pub light: Vec<Vec<u8>>,
     pub player_colors: [[u8; 8]; 16],
-    pub minimap_colors: [u8; 16],
     pub hp_bar_colors: [u8; 19],
-    /// The palette colour nearest to cyan, for resources on the minimap.
-    pub resource_color: u8,
     pub creep: GrpPixels,
     pub creep_edge_frame: [usize; 256],
     pub cloak_fade: [u8; 256],
     /// In the order of `GameData::grps`.
     pub grps: Vec<GrpPixels>,
-    /// A fixed random creep tile per map tile, as the original picks one per game.
-    pub creep_tiles: Vec<u8>,
+    pub minimap: MinimapColors,
     /// Status bar pictures of `game/icons.grp`; browsers that stored the game files earlier lack it.
     pub icons: Vec<Vec<u8>>,
     pub command_icons: GrpPixels,
@@ -179,16 +172,17 @@ fn creep_edge_frames() -> [usize; 256] {
     index.map(|v| numbered[v])
 }
 
-impl Graphics {
-    /// Loads everything for the game's tileset. The unit images follow the order in which
-    /// `load_game_data` numbered them, so that `Image::grp` indexes `grps` too.
-    pub fn load(files: &DataFiles, sim: &Sim) -> Result<Graphics> {
-        let name = TILESET_NAMES[sim.tileset_index % 8];
+/// The pictures and colours of one tileset's terrain.
+pub(crate) struct Terrain {
+    pub palette: Vec<u8>,
+    pub minitiles: Vec<[u8; 64]>,
+    pub megatiles: Vec<[u32; 16]>,
+    pub dark: Vec<u8>,
+}
+
+impl Terrain {
+    pub fn load(files: &DataFiles, name: &str, remastered: bool) -> Result<Terrain> {
         let palette = files.read(&format!("Tileset/{name}.wpe"))?;
-        // Remastered maps use tiles the classic pictures lack; its pictures have them, with wider
-        // entries because there are more pieces than 16 bits can number.
-        let remastered = files.has_remastered()
-            && (sim.version.format == ReplayFormat::Remastered || !files.has_classic());
         let (minitiles, megatiles) = if remastered {
             let megatiles = files
                 .read_remastered(&format!("Tileset/{name}.vx4ex"))?
@@ -222,6 +216,32 @@ impl Graphics {
         for x in 0..256 {
             dark[256 * 31 + x] = x as u8;
         }
+        Ok(Terrain {
+            palette,
+            minitiles,
+            megatiles,
+            dark,
+        })
+    }
+}
+
+impl Graphics {
+    /// Loads everything for the game's tileset. The unit images follow the order in which
+    /// `load_game_data` numbered them, so that `Image::grp` indexes `grps` too.
+    pub fn load(files: &DataFiles, sim: &Sim) -> Result<Graphics> {
+        let name = TILESET_NAMES[sim.tileset_index % 8];
+        // Remastered maps use tiles the classic pictures lack; its pictures have them, with wider
+        // entries because there are more pieces than 16 bits can number.
+        let remastered = files.has_remastered()
+            && (sim.version.format == ReplayFormat::Remastered || !files.has_classic());
+        let terrain = Terrain::load(files, name, remastered)?;
+        let minimap = MinimapColors::new(files, &terrain)?;
+        let Terrain {
+            palette,
+            minitiles,
+            megatiles,
+            dark,
+        } = terrain;
         let mut light = Vec::new();
         for l in [
             "ofire", "gfire", "bfire", "bexpl", "trans50", "red", "green",
@@ -230,19 +250,8 @@ impl Graphics {
         }
         let tunit = parse_pcx(&files.read("game/tunit.pcx")?)?.2;
         let player_colors = std::array::from_fn(|i| std::array::from_fn(|j| tunit[i * 8 + j]));
-        let tminimap = parse_pcx(&files.read("game/tminimap.pcx")?)?.2;
-        let minimap_colors = std::array::from_fn(|i| tminimap[i]);
         let thpbar = parse_pcx(&files.read("game/thpbar.pcx")?)?.2;
         let hp_bar_colors = std::array::from_fn(|i| thpbar[i]);
-        let distance = |i: usize| {
-            let (r, g, b) = (
-                palette[4 * i] as i32,
-                palette[4 * i + 1] as i32,
-                palette[4 * i + 2] as i32,
-            );
-            r * r + (g - 255) * (g - 255) + (b - 255) * (b - 255)
-        };
-        let resource_color = (0..256).min_by_key(|&i| distance(i)).unwrap() as u8;
         let creep = parse_grp_pixels(&files.read(&format!("Tileset/{name}.grp"))?)?;
         let cloak_fade = std::array::from_fn(|i| {
             let (r, g, b) = (
@@ -266,22 +275,6 @@ impl Graphics {
             loaded.insert(n, grps.len() - 1);
         }
 
-        // The original seeds this from the clock; a fixed seed keeps pictures repeatable.
-        let mut state = 1u32;
-        let mut rand = || {
-            state = state.wrapping_mul(22695477).wrapping_add(1);
-            (state >> 16) & 0x7fff
-        };
-        let creep_tiles = (0..256 * 256)
-            .map(|_| {
-                if rand() % 100 < 4 {
-                    (6 + rand() % 7) as u8
-                } else {
-                    (rand() % 6) as u8
-                }
-            })
-            .collect();
-
         Ok(Graphics {
             palette,
             minitiles,
@@ -289,14 +282,12 @@ impl Graphics {
             dark,
             light,
             player_colors,
-            minimap_colors,
             hp_bar_colors,
-            resource_color,
             creep,
             creep_edge_frame: creep_edge_frames(),
             cloak_fade,
             grps,
-            creep_tiles,
+            minimap,
             icons: files
                 .read("game/icons.grp")
                 .map_or(Vec::new(), |d| parse_icons(&d)),

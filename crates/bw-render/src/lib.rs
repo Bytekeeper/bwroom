@@ -7,5 +7,5 @@ mod overlay;
 
 pub use draw::{View, draw, to_rgba};
 pub use graphics::{COMMAND_ICON_SIZE, Graphics, ICON_SIZE};
-pub use minimap::draw_minimap;
+pub use minimap::{MinimapColors, draw_minimap};
 pub use overlay::{Overlay, unit_at, units_in};
