@@ -44,6 +44,36 @@ impl MinimapColors {
             creep_tiles: creep_tiles(),
         })
     }
+
+    /// The colours for a classic replay on the tileset `name`.
+    pub fn load(files: &DataFiles, name: &str) -> Result<MinimapColors> {
+        MinimapColors::new(files, &Terrain::load(files, name, false)?)
+    }
+
+    /// Everything but the creep tiles, which are the same for all games.
+    pub fn to_bytes(&self) -> Vec<u8> {
+        [
+            &self.dark,
+            &self.players[..],
+            &[self.resource],
+            &self.megatiles,
+        ]
+        .concat()
+    }
+
+    /// Reads what `to_bytes` wrote.
+    pub fn from_bytes(data: &[u8]) -> Option<MinimapColors> {
+        let (dark, rest) = data.split_at_checked(256)?;
+        let (players, rest) = rest.split_first_chunk::<16>()?;
+        let (resource, megatiles) = rest.split_first()?;
+        Some(MinimapColors {
+            megatiles: megatiles.to_vec(),
+            dark: dark.to_vec(),
+            players: *players,
+            resource: *resource,
+            creep_tiles: creep_tiles(),
+        })
+    }
 }
 
 fn creep_tiles() -> Vec<u8> {

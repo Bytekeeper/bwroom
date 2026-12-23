@@ -18,24 +18,39 @@ pub struct DataFiles {
     archives: Vec<Archive>,
     /// By lower-case name with `/` between the parts.
     remastered: HashMap<String, Vec<u8>>,
+    /// The files of a preview pack, by the exact names the loaders ask for.
+    packed: HashMap<String, Vec<u8>>,
 }
 
 impl DataFiles {
-    /// Opens the three standard archives. The patch archive's name differs in case between installs.
+    /// Opens the three standard archives of a folder, or a preview pack if `dir` is a file.
     pub fn open(dir: impl AsRef<Path>) -> Result<DataFiles> {
         let dir = dir.as_ref();
+        if dir.is_file() {
+            let data = std::fs::read(dir).map_err(|e| Error(format!("{}: {e}", dir.display())))?;
+            return DataFiles::from_pack(&data);
+        }
+        // The patch archive's name differs in case between installs.
         let patch = if dir.join("Patch_rt.mpq").exists() {
             "Patch_rt.mpq"
         } else {
             "patch_rt.mpq"
         };
         Ok(DataFiles {
-            remastered: HashMap::new(),
             archives: vec![
                 Archive::open(dir.join(patch))?,
                 Archive::open(dir.join("BrooDat.mpq"))?,
                 Archive::open(dir.join("StarDat.mpq"))?,
             ],
+            ..Default::default()
+        })
+    }
+
+    /// A pack made by `pack::write_pack`.
+    pub fn from_pack(data: &[u8]) -> Result<DataFiles> {
+        Ok(DataFiles {
+            packed: crate::pack::read_pack(data)?,
+            ..Default::default()
         })
     }
 
@@ -43,7 +58,7 @@ impl DataFiles {
     pub fn from_archives(archives: Vec<Archive>) -> DataFiles {
         DataFiles {
             archives,
-            remastered: HashMap::new(),
+            ..Default::default()
         }
     }
 
@@ -65,6 +80,9 @@ impl DataFiles {
 
     /// Prefers the classic archives, so that classic replays get 1.16's data when it is there.
     pub fn read(&self, name: &str) -> Result<Vec<u8>> {
+        if let Some(data) = self.packed.get(name) {
+            return Ok(data.clone());
+        }
         match self.archives.iter().find(|a| a.contains(name)) {
             Some(a) => a.read(name),
             None => self.remastered_file(name),

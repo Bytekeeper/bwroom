@@ -5,6 +5,7 @@ pub mod compress;
 pub mod dat;
 pub mod game_data;
 pub mod mpq;
+pub mod pack;
 mod reader;
 pub mod replay;
 pub mod write;

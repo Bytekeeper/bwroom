@@ -1,5 +1,6 @@
 use std::process::ExitCode;
 
+mod preview_pack;
 mod scenarios;
 mod trace;
 
@@ -467,6 +468,7 @@ fn main() -> ExitCode {
         ),
         ["gen-scenarios", dir, out] => gen_scenarios(dir, out),
         ["export-tilesets", install_dir, dir] => export_tilesets(install_dir, dir),
+        ["pack-preview", dir, out] => preview_pack::pack_preview(dir, out),
         ["trace", dir, replay, out] => trace_replay(dir, replay, out, None),
         ["trace", dir, replay, out, frame, dump] => trace_replay(
             dir,
@@ -497,6 +499,7 @@ fn main() -> ExitCode {
             );
             eprintln!("       bw-tools gen-scenarios <data-dir> <out-dir>");
             eprintln!("       bw-tools export-tilesets <remastered-install-dir> <data-dir>");
+            eprintln!("       bw-tools pack-preview <data-dir> <out.pack>");
             eprintln!("       bw-tools trace <data-dir> <replay> <out> [<dump-frame> <dump-file>]");
             eprintln!("       bw-tools records <data-dir> <replay> <out> <from-frame> <to-frame>");
             eprintln!("       bw-tools stats <data-dir> <replay> <out>");
