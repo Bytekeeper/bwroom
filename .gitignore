@@ -4,3 +4,5 @@
 /bwapi/work/dump*
 /bwapi/work/clients/
 /crates/bw-viewer/dist
+/crates/bw-preview/dist
+/crates/bw-preview/preview.pack

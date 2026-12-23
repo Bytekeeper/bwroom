@@ -11,7 +11,8 @@ replays play out exactly as they did and bots can play full games without
 the original game. Where OpenBW differs from the original game (1.16.1 or
 Remastered), the original game is the reference.
 
-bwroom contains no game data. You need your own copy of StarCraft.
+This repository contains no game data. You need your own copy of StarCraft. Only
+the released replay preview embeds the rule tables and terrain data it needs.
 
 ## What works
 
@@ -34,6 +35,7 @@ Not supported:
 | `bw-sim` | The game simulation |
 | `bw-render` | Draws the game: terrain, sprites, minimap |
 | `bw-viewer` | The browser replay viewer |
+| `bw-preview` | Minimap time-lapse of a replay, for embedding in other pages |
 | `bw-capi` | C interface to the simulation, used by BWAPI |
 | `bw-tools` | Command-line tools: play, trace, compare and render replays |
 
@@ -81,6 +83,27 @@ trunk serve --release
 Open the page and give it the three classic archives or your Remastered install
 folder, then a replay. Remastered replays need the install folder. The viewer
 also builds as a desktop program with `cargo run --release -p bw-viewer`.
+
+### Replay preview
+
+`bw-preview` plays a classic replay as a minimap time-lapse in a canvas of any page:
+
+```
+import { playPreview } from "./preview/preview.js";
+const stop = playPreview(canvas, replayUrl, { speed: 60 });
+```
+
+Unpack `bw-preview.zip` from the [releases](https://github.com/Bytekeeper/bwroom/releases)
+into your site; keep its files in one folder. The server that holds the replay must
+allow requests from that page. To build it yourself,
+make the data it embeds from the classic archives, then run the build script:
+
+```
+cargo run --release -p bw-tools -- pack-preview <data-dir> crates/bw-preview/preview.pack
+crates/bw-preview/build.sh
+```
+
+Serve `crates/bw-preview/dist` with any web server; its page plays a replay you pick.
 
 ### Bot games
 

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>bwroom preview</title>
+  <style>
+    body { font: 16px system-ui, sans-serif; margin: 2rem; background: #1b1b1b; color: #ddd; }
+    canvas { display: block; width: 384px; margin: 1rem 0; image-rendering: pixelated; background: #000; }
+  </style>
+</head>
+<body>
+  <h1>Replay preview</h1>
+  <label>Classic replay: <input type="file" accept=".rep"></label>
+  <canvas width="128" height="128"></canvas>
+  <output>Pick a replay, or add ?replay=&lt;address&gt; to this page's address.</output>
+  <script type="module">
+    import { playPreview } from "./preview.js";
+    const output = document.querySelector("output");
+    const params = new URLSearchParams(location.search);
+    let stop = () => {};
+    let time = "";
+    function play(url) {
+      stop();
+      output.textContent = "Loading…";
+      stop = playPreview(document.querySelector("canvas"), url, {
+        speed: Number(params.get("speed")) || undefined,
+        onTime: (s) => {
+          time = `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+          output.textContent = time;
+        },
+        onEnd: () => { output.textContent = `${time}, end of the replay`; },
+        onError: (e) => { output.textContent = `Cannot play this replay: ${e.message}`; },
+      });
+    }
+    document.querySelector("input").onchange = (e) => {
+      if (e.target.files[0]) play(URL.createObjectURL(e.target.files[0]));
+    };
+    if (params.has("replay")) play(params.get("replay"));
+  </script>
+</body>
+</html>

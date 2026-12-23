@@ -529,6 +529,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "bw-preview"
+version = "0.1.0"
+dependencies = [
+ "bw-formats",
+ "bw-render",
+ "bw-sim",
+ "bw-types",
+]
+
+[[package]]
 name = "bw-render"
 version = "0.1.0"
 dependencies = [

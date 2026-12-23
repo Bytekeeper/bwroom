@@ -1,0 +1,13 @@
+[package]
+name = "bw-preview"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+bw-formats = { path = "../bw-formats" }
+bw-render = { path = "../bw-render" }
+bw-sim = { path = "../bw-sim" }
+bw-types = { path = "../bw-types" }
