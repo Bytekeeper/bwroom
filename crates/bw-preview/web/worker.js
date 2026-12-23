@@ -12,6 +12,26 @@ onmessage = async ({ data: { module, replay, speed } }) => {
   }
 };
 
+// Names are UTF-8 or, from older games, nearly always ASCII or Korean.
+function decodeName(bytes) {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("euc-kr").decode(bytes);
+  }
+}
+
+function readPlayers(game) {
+  const data = new Uint8Array(game.memory.buffer, game.players(), game.players_len());
+  const players = [];
+  for (let i = 0; i < data.length; i += 4 + data[i + 3]) {
+    const [red, green, blue, length] = data.subarray(i, i + 4);
+    const name = decodeName(data.subarray(i + 4, i + 4 + length));
+    players.push({ name, color: `rgb(${red}, ${green}, ${blue})` });
+  }
+  return players;
+}
+
 async function play(module, replay, speed) {
   const game = (await WebAssembly.instantiate(module)).exports;
   const input = game.input(replay.length);
@@ -20,6 +40,7 @@ async function play(module, replay, speed) {
     const text = new Uint8Array(game.memory.buffer, game.error(), game.error_len());
     throw new Error(new TextDecoder().decode(text));
   }
+  postMessage({ players: readPlayers(game) });
   const width = game.width();
   const height = game.height();
   const send = (frame) => {

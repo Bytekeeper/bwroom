@@ -33,10 +33,11 @@ async function fetchReplay(url, signal) {
 /**
  * Starts playing at once and returns a function that stops it.
  * `speed` is game time per real time: 60 plays one game minute per second.
+ * `onStart` gets the players as `[{ name, color }]`, with the colours of the minimap.
  * `onTime` gets the game time in seconds with every picture.
  */
 export function playPreview(canvas, replayUrl, options = {}) {
-  const { speed = 60, onTime, onEnd, onError = console.error } = options;
+  const { speed = 60, onStart, onTime, onEnd, onError = console.error } = options;
   const abort = new AbortController();
   let running;
 
@@ -62,6 +63,7 @@ export function playPreview(canvas, replayUrl, options = {}) {
       worker.onmessage = ({ data }) => {
         if (abort.signal.aborted) return;
         if (data.error) return fail(new Error(data.error));
+        if (data.players) return onStart?.(data.players);
         if (canvas.width !== data.width || canvas.height !== data.height) {
           canvas.width = data.width;
           canvas.height = data.height;

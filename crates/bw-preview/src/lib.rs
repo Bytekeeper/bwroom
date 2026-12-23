@@ -2,7 +2,7 @@
 use bw_formats::game_data::{DataFiles, TILESET_NAMES, load_game_data};
 use bw_render::{MinimapColors, draw_minimap};
 use bw_sim::state::Sim;
-use bw_types::map::ReplayFormat;
+use bw_types::map::{CONTROLLER_OCCUPIED, ReplayFormat};
 use std::cell::RefCell;
 
 static PACK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/preview.pack"));
@@ -11,6 +11,8 @@ struct Preview {
     sim: Sim,
     colors: MinimapColors,
     palette: Vec<u8>,
+    /// For each player: red, green, blue, the length of the name, and the name as the replay has it.
+    players: Vec<u8>,
     indexed: Vec<u8>,
     rgba: Vec<u8>,
 }
@@ -37,12 +39,24 @@ fn start(replay: &[u8]) -> Result<Preview, String> {
     let sim = bw_sim::map_load::start_replay(std::rc::Rc::new(data), &replay, &map, &melee)?;
     let tileset = TILESET_NAMES[sim.tileset_index % 8];
     let colors = files.read(&format!("minimap/{tileset}")).map_err(text)?;
+    let colors = MinimapColors::from_bytes(&colors).ok_or("bad minimap colours")?;
+    let palette = files
+        .read(&format!("Tileset/{tileset}.wpe"))
+        .map_err(text)?;
+    let mut players = Vec::new();
+    for (player, name) in sim.players.iter().zip(&replay.player_names) {
+        if player.controller == CONTROLLER_OCCUPIED {
+            let c = 4 * colors.players[player.color as usize % 16] as usize;
+            players.extend_from_slice(&palette[c..c + 3]);
+            players.push(name.len() as u8);
+            players.extend_from_slice(name);
+        }
+    }
     let tiles = sim.map_tile_width * sim.map_tile_height;
     Ok(Preview {
-        colors: MinimapColors::from_bytes(&colors).ok_or("bad minimap colours")?,
-        palette: files
-            .read(&format!("Tileset/{tileset}.wpe"))
-            .map_err(text)?,
+        colors,
+        palette,
+        players,
         indexed: vec![0; tiles],
         rgba: vec![255; 4 * tiles],
         sim,
@@ -95,6 +109,16 @@ pub extern "C" fn width() -> usize {
 #[unsafe(no_mangle)]
 pub extern "C" fn height() -> usize {
     with(|p| p.sim.map_tile_height)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn players() -> *const u8 {
+    with(|p| p.players.as_ptr())
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn players_len() -> usize {
+    with(|p| p.players.len())
 }
 
 /// Plays up to `frames` frames and returns the current one.
