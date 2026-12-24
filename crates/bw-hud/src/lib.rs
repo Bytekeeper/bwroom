@@ -46,7 +46,7 @@ impl Icons {
             })
             .collect();
         let [width, height] = bw_render::COMMAND_ICON_SIZE;
-        let commands = (0..gfx.command_icons.frames.len())
+        let commands = (0..gfx.command_icons.grp.frames.len())
             .map(|i| {
                 let rgba = gfx.command_icon_rgba(i)?;
                 Some(texture(format!("command {i}"), width, height, &rgba))

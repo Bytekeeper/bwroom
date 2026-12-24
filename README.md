@@ -12,7 +12,8 @@ the original game. Where OpenBW differs from the original game (1.16.1 or
 Remastered), the original game is the reference.
 
 This repository contains no game data. You need your own copy of StarCraft. Only
-the released replay preview embeds the rule tables and terrain data it needs.
+the released replay preview embeds the rule tables, terrain data, and unit names and
+icons it needs.
 
 ## What works
 
@@ -90,8 +91,13 @@ also builds as a desktop program with `cargo run --release -p bw-viewer`.
 
 ```
 import { playPreview } from "./preview/preview.js";
-const stop = playPreview(canvas, replayUrl, { speed: 60 });
+const stop = playPreview(canvas, replayUrl, { speed: 60, onStart, onUnits, onTime });
 ```
+
+It draws only the minimap. The page gets the rest through these functions and shows it
+as it likes: names and colours (`onStart`), supply, workers and the main army units with
+their icons (`onUnits`), and the game time (`onTime`). `preview.js` describes them, and
+`crates/bw-preview/web/index.html` is an example.
 
 Unpack `bw-preview.zip` from the [releases](https://github.com/Bytekeeper/bwroom/releases)
 into your site; keep its files in one folder. The server that holds the replay must

@@ -6,14 +6,24 @@
   <title>bwroom preview</title>
   <style>
     body { font: 16px system-ui, sans-serif; margin: 2rem; background: #1b1b1b; color: #ddd; }
-    canvas { display: block; width: 384px; margin: 1rem 0; image-rendering: pixelated; background: #000; }
+    main { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1rem 0; }
+    canvas { width: 384px; image-rendering: pixelated; background: #000; }
+    section { width: 10rem; font-variant-numeric: tabular-nums; }
+    section:first-child { text-align: right; }
+    h2 { font-size: 1rem; margin: 0; overflow: hidden; text-overflow: ellipsis; }
+    .supply { display: block; font-size: 2rem; }
+    .unit { display: flex; align-items: center; gap: .5rem; height: 40px; }
+    section:first-child .unit { flex-direction: row-reverse; }
   </style>
 </head>
 <body>
   <h1>Replay preview</h1>
   <label>Classic replay: <input type="file" accept=".rep"></label>
-  <p></p>
-  <canvas width="128" height="128"></canvas>
+  <main>
+    <section><h2></h2><div></div></section>
+    <canvas width="128" height="128"></canvas>
+    <section><h2></h2><div></div></section>
+  </main>
   <output>Pick a replay, or add ?replay=&lt;address&gt; to this page's address.</output>
   <script type="module">
     import { playPreview } from "./preview.js";
@@ -21,18 +31,39 @@
     const params = new URLSearchParams(location.search);
     let stop = () => {};
     let time = "";
+    function unitRows({ supply, workers, units }) {
+      const total = document.createElement("span");
+      total.className = "supply";
+      total.textContent = supply;
+      total.title = "supply";
+      const rows = [workers, ...units].map((unit) => {
+        const row = document.createElement("span");
+        row.className = "unit";
+        if (unit) {
+          const icon = new Image();
+          icon.src = unit.icon;
+          icon.alt = icon.title = unit.name;
+          row.append(icon, unit.count);
+        }
+        return row;
+      });
+      return [total, ...rows];
+    }
     function play(url) {
       stop();
       output.textContent = "Loading…";
       stop = playPreview(document.querySelector("canvas"), url, {
         speed: Number(params.get("speed")) || undefined,
         onStart: (players) => {
-          document.querySelector("p").replaceChildren(...players.map(({ name, color }) => {
-            const span = document.createElement("span");
-            span.textContent = `■ ${name} `;
-            span.style.color = color;
-            return span;
-          }));
+          document.querySelectorAll("h2").forEach((heading, i) => {
+            heading.textContent = players[i]?.name ?? "";
+            heading.style.color = players[i]?.color ?? "";
+          });
+        },
+        onUnits: (players) => {
+          document.querySelectorAll("section div").forEach((side, i) => {
+            side.replaceChildren(...(players[i] ? unitRows(players[i]) : []));
+          });
         },
         onTime: (s) => {
           time = `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;

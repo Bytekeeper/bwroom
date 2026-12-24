@@ -249,7 +249,7 @@ impl Sim {
         self.ut_flag(ut, unit_flags::INVINCIBLE)
     }
 
-    pub(crate) fn ut_two_units_in_one_egg(&self, ut: UnitTypeId) -> bool {
+    pub fn ut_two_units_in_one_egg(&self, ut: UnitTypeId) -> bool {
         self.ut_flag(ut, unit_flags::TWO_UNITS_IN_ONE_EGG)
     }
 

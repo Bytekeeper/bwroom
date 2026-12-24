@@ -47,9 +47,51 @@ pub struct Graphics {
     pub minimap: MinimapColors,
     /// Status bar pictures of `game/icons.grp`; browsers that stored the game files earlier lack it.
     pub icons: Vec<Vec<u8>>,
-    pub command_icons: GrpPixels,
-    /// Maps the colours of command icons to the palette; browsers can lack it as they do `icons`.
-    command_icon_colors: Vec<u8>,
+    pub command_icons: CommandIcons,
+}
+
+/// Pictures of unit types, upgrades and research, as the command buttons show them.
+pub struct CommandIcons {
+    pub grp: GrpPixels,
+    /// Maps the colours of the pictures to the palette; browsers can lack it as they do `icons`.
+    colors: Vec<u8>,
+}
+
+impl CommandIcons {
+    // The classic archives and the remastered game keep them in different folders.
+    pub fn load(files: &DataFiles) -> CommandIcons {
+        CommandIcons {
+            grp: files
+                .read("unit\\cmdbtns\\cmdicons.grp")
+                .or_else(|_| files.read("unit/cmdicons/cmdicons.grp"))
+                .and_then(|d| parse_grp_pixels(&d))
+                .unwrap_or_default(),
+            colors: files
+                .read("unit\\cmdbtns\\ticon.pcx")
+                .or_else(|_| files.read("game/ticon.pcx"))
+                .and_then(|d| parse_pcx(&d))
+                .map_or(Vec::new(), |t| t.2),
+        }
+    }
+
+    /// A picture in palette colours, in `COMMAND_ICON_SIZE`. Colour 0 is transparent.
+    pub fn indexed(&self, index: usize) -> Option<Vec<u8>> {
+        let frame = self.grp.frames.get(index)?;
+        let [width, height] = COMMAND_ICON_SIZE;
+        let mut pixels = vec![0; width * height];
+        let view = View {
+            x: 0,
+            y: 0,
+            width,
+            height,
+            vision: 0,
+        };
+        let (x, y) = (frame.offset_x, frame.offset_y);
+        draw_frame(frame, false, &view, x, y, &mut [], |_, i, c, _, _| {
+            pixels[i] = *self.colors.get(c as usize).unwrap_or(&c);
+        });
+        Some(pixels)
+    }
 }
 
 /// `game/icons.grp` holds plain rows of pixels, unlike the run-length coded lines of other GRPs.
@@ -291,17 +333,7 @@ impl Graphics {
             icons: files
                 .read("game/icons.grp")
                 .map_or(Vec::new(), |d| parse_icons(&d)),
-            // The classic archives and the remastered game keep them in different folders.
-            command_icons: files
-                .read("unit\\cmdbtns\\cmdicons.grp")
-                .or_else(|_| files.read("unit/cmdicons/cmdicons.grp"))
-                .and_then(|d| parse_grp_pixels(&d))
-                .unwrap_or_default(),
-            command_icon_colors: files
-                .read("unit\\cmdbtns\\ticon.pcx")
-                .or_else(|_| files.read("game/ticon.pcx"))
-                .and_then(|d| parse_pcx(&d))
-                .map_or(Vec::new(), |t| t.2),
+            command_icons: CommandIcons::load(files),
         })
     }
 
@@ -351,22 +383,8 @@ impl Graphics {
 
     /// A frame of the command icons as red, green, blue and alpha, in `COMMAND_ICON_SIZE`.
     pub fn command_icon_rgba(&self, index: usize) -> Option<Vec<u8>> {
-        let frame = self.command_icons.frames.get(index)?;
-        let [width, height] = COMMAND_ICON_SIZE;
-        let mut rgba = vec![0; width * height * 4];
-        let view = View {
-            x: 0,
-            y: 0,
-            width,
-            height,
-            vision: 0,
-        };
-        let (x, y) = (frame.offset_x, frame.offset_y);
-        draw_frame(frame, false, &view, x, y, &mut [], |_, i, c, _, _| {
-            let c = *self.command_icon_colors.get(c as usize).unwrap_or(&c);
-            rgba[i * 4..i * 4 + 4].copy_from_slice(&self.opaque_color(c));
-        });
-        Some(rgba)
+        let pixels = self.command_icons.indexed(index)?;
+        Some(pixels.iter().flat_map(|&c| self.opaque_color(c)).collect())
     }
 
     fn opaque_color(&self, c: u8) -> [u8; 4] {

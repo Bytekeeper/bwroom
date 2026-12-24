@@ -1,18 +1,38 @@
-//! Plays a classic replay and draws its minimap. The page's worker calls these functions directly.
+//! Plays a classic replay, draws its minimap and counts the players' units. The page's worker calls these functions directly.
+mod army;
+
+use army::{Rows, army};
 use bw_formats::game_data::{DataFiles, TILESET_NAMES, load_game_data};
-use bw_render::{MinimapColors, draw_minimap};
+use bw_render::{COMMAND_ICON_SIZE, MinimapColors, draw_minimap};
 use bw_sim::state::Sim;
+use bw_types::ids::UnitTypeId;
 use bw_types::map::{CONTROLLER_OCCUPIED, ReplayFormat};
 use std::cell::RefCell;
 
 static PACK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/preview.pack"));
 
+/// By race: Zerg, Terran, Protoss.
+const WORKERS: [UnitTypeId; 3] = [
+    UnitTypeId::ZergDrone,
+    UnitTypeId::TerranSCV,
+    UnitTypeId::ProtossProbe,
+];
+
 struct Preview {
+    files: DataFiles,
     sim: Sim,
     colors: MinimapColors,
     palette: Vec<u8>,
     /// For each player: red, green, blue, the length of the name, and the name as the replay has it.
     players: Vec<u8>,
+    /// The slots of the players in `players`, and the unit rows last reported for them.
+    armies: Vec<(usize, Rows)>,
+    /// What `units` returned last.
+    units: Vec<i32>,
+    /// What `icon` returned last.
+    icon: Vec<u8>,
+    /// What `name` returned last.
+    name: Vec<u8>,
     indexed: Vec<u8>,
     rgba: Vec<u8>,
 }
@@ -44,19 +64,26 @@ fn start(replay: &[u8]) -> Result<Preview, String> {
         .read(&format!("Tileset/{tileset}.wpe"))
         .map_err(text)?;
     let mut players = Vec::new();
-    for (player, name) in sim.players.iter().zip(&replay.player_names) {
+    let mut armies = Vec::new();
+    for (p, (player, name)) in sim.players.iter().zip(&replay.player_names).enumerate() {
         if player.controller == CONTROLLER_OCCUPIED {
             let c = 4 * colors.players[player.color as usize % 16] as usize;
             players.extend_from_slice(&palette[c..c + 3]);
             players.push(name.len() as u8);
             players.extend_from_slice(name);
+            armies.push((p, Rows::default()));
         }
     }
     let tiles = sim.map_tile_width * sim.map_tile_height;
     Ok(Preview {
+        files,
         colors,
         palette,
         players,
+        armies,
+        units: Vec::new(),
+        icon: Vec::new(),
+        name: Vec::new(),
         indexed: vec![0; tiles],
         rgba: vec![255; 4 * tiles],
         sim,
@@ -151,4 +178,72 @@ pub extern "C" fn draw() -> *const u8 {
         }
         p.rgba.as_ptr()
     })
+}
+
+/// For each player: used supply, the race's worker type, the number of workers, and for each
+/// row the unit type (-1 if empty) and its count.
+#[unsafe(no_mangle)]
+pub extern "C" fn units() -> *const i32 {
+    with(|p| {
+        p.units.clear();
+        for (slot, rows) in &mut p.armies {
+            let army = army(&p.sim, *slot, rows);
+            *rows = army.rows;
+            // Supply is counted in halves, as zerglings take half a unit.
+            let supply = p.sim.supply_used[*slot].iter().map(|s| s.0).sum::<i32>() / 2;
+            let race = p.sim.players[*slot].race as usize;
+            p.units
+                .extend([supply, WORKERS[race.min(2)] as i32, army.workers]);
+            for row in rows {
+                let (ut, count) = row.map_or((-1, 0), |(ut, count)| (ut as i32, count));
+                p.units.extend([ut, count]);
+            }
+        }
+        p.units.as_ptr()
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn units_len() -> usize {
+    with(|p| p.units.len())
+}
+
+/// The picture of a unit type that `units` named, as `icon_width * icon_height` RGBA pixels.
+#[unsafe(no_mangle)]
+pub extern "C" fn icon(unit_type: usize) -> *const u8 {
+    with(|p| {
+        let pixels = p.files.read(&format!("icon/{unit_type}"));
+        p.icon.clear();
+        for c in pixels.expect("pack without this icon") {
+            let rgb = 4 * c as usize;
+            p.icon.extend_from_slice(&p.palette[rgb..rgb + 3]);
+            p.icon.push(if c == 0 { 0 } else { 255 });
+        }
+        p.icon.as_ptr()
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn icon_width() -> usize {
+    COMMAND_ICON_SIZE[0]
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn icon_height() -> usize {
+    COMMAND_ICON_SIZE[1]
+}
+
+/// The name of a unit type that `units` named.
+#[unsafe(no_mangle)]
+pub extern "C" fn name(unit_type: usize) -> *const u8 {
+    with(|p| {
+        let name = p.files.read(&format!("name/{unit_type}"));
+        p.name = name.expect("pack without this name");
+        p.name.as_ptr()
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn name_len() -> usize {
+    with(|p| p.name.len())
 }

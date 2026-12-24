@@ -1,6 +1,8 @@
-//! Writes the game data that `bw-preview` embeds: what the simulation reads, and minimap colours.
+//! Writes the game data that `bw-preview` embeds: what the simulation reads, minimap colours,
+//! and the names and icons of units.
 use bw_formats::dat::load_images;
-use bw_formats::game_data::{DataFiles, TILESET_NAMES, tbl_string};
+use bw_formats::game_data::{DataFiles, TILESET_NAMES, load_game_data, tbl_string};
+use bw_types::rules::unit_flags;
 use std::collections::BTreeSet;
 use std::process::ExitCode;
 
@@ -48,6 +50,18 @@ pub fn pack_preview(dir: &str, out: &str) -> ExitCode {
     for name in points.into_iter().filter(|&i| i != 0).map(path) {
         let data = read(&name);
         pack.push((name, data));
+    }
+
+    let texts = read("rez/stat_txt.tbl");
+    let icons = bw_render::CommandIcons::load(&files);
+    let units = load_game_data(&files).expect("cannot read rules").units;
+    for (i, unit) in units.iter().enumerate() {
+        if unit.flags & unit_flags::BUILDING == 0 && unit.supply_required.0 > 0 {
+            let name = tbl_string(&texts, i + 1).expect("unit without a name");
+            pack.push((format!("name/{i}"), name.into_bytes()));
+            let icon = icons.indexed(i).expect("unit without an icon");
+            pack.push((format!("icon/{i}"), icon));
+        }
     }
 
     for tileset in TILESET_NAMES {

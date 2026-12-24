@@ -34,10 +34,14 @@ async function fetchReplay(url, signal) {
  * Starts playing at once and returns a function that stops it.
  * `speed` is game time per real time: 60 plays one game minute per second.
  * `onStart` gets the players as `[{ name, color }]`, with the colours of the minimap.
+ * `onUnits` gets, twice per second and in the order of `onStart`, each player's
+ * `{ supply, workers, units }`. `workers` is `{ name, icon, count }`, where `icon` is an address
+ * for an `<img>`. `units` holds five of these, the army units worth most; a type keeps its place
+ * while it is listed, and an unused place is `null`.
  * `onTime` gets the game time in seconds with every picture.
  */
 export function playPreview(canvas, replayUrl, options = {}) {
-  const { speed = 60, onStart, onTime, onEnd, onError = console.error } = options;
+  const { speed = 60, onStart, onUnits, onTime, onEnd, onError = console.error } = options;
   const abort = new AbortController();
   let running;
 
@@ -64,6 +68,7 @@ export function playPreview(canvas, replayUrl, options = {}) {
         if (abort.signal.aborted) return;
         if (data.error) return fail(new Error(data.error));
         if (data.players) return onStart?.(data.players);
+        if (data.units) return onUnits?.(data.units);
         if (canvas.width !== data.width || canvas.height !== data.height) {
           canvas.width = data.width;
           canvas.height = data.height;
@@ -75,7 +80,7 @@ export function playPreview(canvas, replayUrl, options = {}) {
           onEnd?.();
         }
       };
-      worker.postMessage({ module, replay, speed }, [replay]);
+      worker.postMessage({ module, replay, speed, units: !!onUnits }, [replay]);
     })
     .catch(fail);
   return stop;
