@@ -7,7 +7,8 @@
   <style>
     body { font: 16px system-ui, sans-serif; margin: 2rem; background: #1b1b1b; color: #ddd; }
     main { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1rem 0; }
-    canvas { width: 384px; image-rendering: pixelated; background: #000; }
+    figure { width: 384px; margin: 0; text-align: center; }
+    canvas { display: block; width: 100%; image-rendering: pixelated; background: #000; }
     section { width: 10rem; font-variant-numeric: tabular-nums; }
     section:first-child { text-align: right; }
     h2 { font-size: 1rem; margin: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -21,10 +22,12 @@
   <label>Classic replay: <input type="file" accept=".rep"></label>
   <main>
     <section><h2></h2><div></div></section>
-    <canvas width="128" height="128"></canvas>
+    <figure>
+      <canvas width="128" height="128"></canvas>
+      <output>Pick a replay, or add ?replay=&lt;address&gt; to this page's address.</output>
+    </figure>
     <section><h2></h2><div></div></section>
   </main>
-  <output>Pick a replay, or add ?replay=&lt;address&gt; to this page's address.</output>
   <script type="module">
     import { playPreview } from "./preview.js";
     const output = document.querySelector("output");
